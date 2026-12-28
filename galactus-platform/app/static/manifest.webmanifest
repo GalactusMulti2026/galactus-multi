@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "QuantumX Trading Platform",
+  "short_name": "QuantumX",
+  "description": "QuantumX demo trading platform.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050b18",
+  "theme_color": "#07152d",
+  "icons": [
+    {
+      "src": "/static/galactus-logo.svg",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
