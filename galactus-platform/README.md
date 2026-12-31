@@ -13,7 +13,7 @@ This is the GALACTUS MULTI application. Authentication is provided by Neon Manag
   market-data licensing, and jurisdiction-specific financial/legal review.
 
 ## Run locally
-1. Set `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` to the URLs for the same Neon branch. Set `NEON_AUTH_ISSUER` to the issuer documented for that branch (defaults to `NEON_AUTH_BASE_URL`).
+1. Set `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` to the URLs for the same Neon branch. Set `NEON_AUTH_ISSUER` to the origin of that branch's Auth URL (the default is derived from `NEON_AUTH_BASE_URL`).
 2. Add `http://localhost:8000` to that branch's Neon Auth trusted domains.
 3. Set `SECRET_KEY` to a long random value and `DATABASE_URL` (default uses local SQLite; Docker uses PostgreSQL).
 4. Install frontend dependencies and build the browser bundle: `npm install && npm run build`.
@@ -53,7 +53,7 @@ All user data endpoints are authenticated with a Neon Auth bearer JWT verified a
 ## Production checklist
 - Configure custom SMTP for production Neon Auth email delivery and decide whether email verification is required.
 - Replace default secrets; enforce HTTPS and secure cookie/token policy.
-- Add email verification, password reset, MFA/passkeys, rate limiting, bot
+- Confirm email verification and configure custom SMTP for production; add password reset, MFA/passkeys, rate limiting, bot
   protection, audit logs, admin support tooling and account deletion/export.
 - Add database migrations (Alembic), connection pooling, backups and restore tests.
 - Add CSRF protections if switching to cookie-based auth; tighten CORS.
