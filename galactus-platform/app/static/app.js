@@ -43,6 +43,7 @@ async function refresh() {
     if(session.error || !session.data?.user) {
       token=null;
       document.getElementById("account").textContent="Not signed in";
+      document.getElementById("signOut").hidden=true;
       document.getElementById("app").classList.add("hidden");
       return;
     }
@@ -56,6 +57,7 @@ async function refresh() {
   } catch(e) {
     token=null;
     document.getElementById("account").textContent="Not signed in";
+    document.getElementById("signOut").hidden=true;
     document.getElementById("app").classList.add("hidden");
     document.getElementById("authMsg").textContent=e.message;
   }
