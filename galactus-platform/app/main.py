@@ -5,78 +5,54 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
 from app.config import settings
-from app.database import Base, engine, get_db
+from app.database import migrate_schema, get_db
 from app.models import User, Trade
-from app.schemas import RegisterIn, LoginIn, TradeIn, UserOut
-from app.security import hash_password, verify_password, create_access_token
+from app.schemas import TradeIn, UserOut
 from app.dependencies import current_user, subscribed_user, owner_user
 from app.billing import router as billing_router
 from pathlib import Path
-from collections import defaultdict, deque
-from time import monotonic
-from threading import Lock
-Base.metadata.create_all(bind=engine)
+from urllib.parse import urlparse
+from fastapi.responses import HTMLResponse
+
 app = FastAPI(
-    title=settings.app_name, version="0.2.0",
+    title=settings.app_name, version="0.3.0",
     docs_url=None if settings.environment == "production" else "/docs",
     redoc_url=None if settings.environment == "production" else "/redoc",
     openapi_url=None if settings.environment == "production" else "/openapi.json",
 )
 
-# Basic per-process throttling. For multi-instance production, replace with a
-# shared Redis-backed limiter at the edge/API gateway.
-_rate_buckets = defaultdict(deque)
-_rate_lock = Lock()
+@app.on_event("startup")
+def startup():
+    migrate_schema()
 
 @app.middleware("http")
-async def security_and_rate_limit(request: Request, call_next):
-    path = request.url.path
-    if path in {"/api/auth/login", "/api/auth/register"}:
-        client_ip = request.client.host if request.client else "unknown"
-        now = monotonic()
-        key = (client_ip, path)
-        with _rate_lock:
-            bucket = _rate_buckets[key]
-            while bucket and now - bucket[0] > 60:
-                bucket.popleft()
-            if len(bucket) >= (8 if path.endswith("login") else 5):
-                from fastapi.responses import JSONResponse
-                return JSONResponse({"detail": "Too many attempts. Try again later."}, status_code=429,
-                                    headers={"Retry-After": "60"})
-            bucket.append(now)
+async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    response.headers["Content-Security-Policy"] = "default-src 'self'; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; upgrade-insecure-requests"
+    parsed_auth = urlparse(settings.neon_auth_base_url)
+    auth_origin = f"{parsed_auth.scheme}://{parsed_auth.netloc}" if parsed_auth.scheme and parsed_auth.netloc else ""
+    response.headers["Content-Security-Policy"] = f"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' {auth_origin}; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; upgrade-insecure-requests"
     if settings.environment == "production":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    if path.startswith("/api/"):
+    if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
-app.add_middleware(CORSMiddleware, allow_origins=[settings.frontend_url], allow_credentials=True, allow_methods=["GET","POST"], allow_headers=["Authorization","Content-Type"])
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.frontend_url],
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 app.include_router(billing_router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "mode": "demo-only"}
-
-@app.post("/api/auth/register")
-def register(data: RegisterIn, db: Session = Depends(get_db)):
-    email = data.email.lower()
-    if db.query(User).filter(User.email == email).first():
-        raise HTTPException(409, "An account with this email already exists")
-    user = User(email=email, password_hash=hash_password(data.password))
-    db.add(user); db.commit(); db.refresh(user)
-    return {"access_token": create_access_token(user.id), "token_type": "bearer", "subscription_status": user.subscription_status}
-
-@app.post("/api/auth/login")
-def login(data: LoginIn, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == data.email.lower()).first()
-    if not user or not verify_password(data.password, user.password_hash):
-        raise HTTPException(401, "Incorrect email or password")
-    return {"access_token": create_access_token(user.id), "token_type": "bearer", "subscription_status": user.subscription_status}
+    return {"status": "ok", "mode": "demo-only", "auth": "neon-managed"}
 
 @app.get("/api/me", response_model=UserOut)
 def me(user: User = Depends(current_user)):
@@ -84,7 +60,6 @@ def me(user: User = Depends(current_user)):
 
 @app.get("/api/markets")
 def markets(user: User = Depends(subscribed_user)):
-    # Clearly illustrative values until licensed live market-data adapters are installed.
     return {"data_type":"illustrative_demo_data","markets":[
         {"symbol":"BTC/USD","change":"+1.8%","activity":"High","signal":"WAIT"},
         {"symbol":"EUR/USD","change":"-0.3%","activity":"High","signal":"WAIT"},
@@ -109,8 +84,6 @@ def create_trade(data: TradeIn, user: User = Depends(subscribed_user), db: Sessi
     db.add(trade); db.commit(); db.refresh(trade)
     return {"id":trade.id,"status":"simulated","mode":"demo","message":"Demo trade recorded. No real order was sent."}
 
-
-
 @app.get("/api/admin/overview")
 def admin_overview(owner: User = Depends(owner_user), db: Session = Depends(get_db)):
     return {
@@ -123,32 +96,22 @@ def admin_overview(owner: User = Depends(owner_user), db: Session = Depends(get_
 @app.get("/api/admin/users")
 def admin_users(owner: User = Depends(owner_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(User).order_by(User.created_at.desc()).limit(500)).all()
-    return [{
-        "id": u.id, "email": u.email, "role": u.role,
-        "is_active": u.is_active, "subscription_status": u.subscription_status,
-        "created_at": u.created_at.isoformat() if u.created_at else None
-    } for u in rows]
+    return [{"id":u.id,"email":u.email,"role":u.role,"is_active":u.is_active,"subscription_status":u.subscription_status,"created_at":u.created_at.isoformat() if u.created_at else None} for u in rows]
 
 @app.post("/api/admin/users/{user_id}/suspend")
 def suspend_user(user_id: int, owner: User = Depends(owner_user), db: Session = Depends(get_db)):
     target = db.get(User, user_id)
-    if not target:
-        raise HTTPException(404, "User not found")
-    if target.role == "owner":
-        raise HTTPException(403, "Owner accounts cannot be suspended from this endpoint")
-    target.is_active = False
-    db.commit()
-    return {"status": "suspended", "user_id": target.id}
+    if not target: raise HTTPException(404, "User not found")
+    if target.role == "owner": raise HTTPException(403, "Owner accounts cannot be suspended from this endpoint")
+    target.is_active = False; db.commit()
+    return {"status":"suspended","user_id":target.id}
 
 @app.post("/api/admin/users/{user_id}/restore")
 def restore_user(user_id: int, owner: User = Depends(owner_user), db: Session = Depends(get_db)):
     target = db.get(User, user_id)
-    if not target:
-        raise HTTPException(404, "User not found")
-    target.is_active = True
-    db.commit()
-    return {"status": "active", "user_id": target.id}
-
+    if not target: raise HTTPException(404, "User not found")
+    target.is_active = True; db.commit()
+    return {"status":"active","user_id":target.id}
 
 @app.get("/")
 def home():
@@ -156,6 +119,8 @@ def home():
 
 @app.get("/app")
 def trading_app():
-    return FileResponse(Path(__file__).parent / "static" / "index.html")
+    page = (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+    page = page.replace("NEON_AUTH_URL_PLACEHOLDER", settings.neon_auth_base_url)
+    return HTMLResponse(page)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")

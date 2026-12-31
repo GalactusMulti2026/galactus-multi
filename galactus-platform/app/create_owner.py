@@ -1,7 +1,7 @@
 import os
 import sys
 from sqlalchemy import inspect, text
-from app.database import Base, engine, SessionLocal
+from app.database import Base, engine, SessionLocal, migrate_schema
 from app.models import User
 from app.security import hash_password
 
@@ -17,7 +17,7 @@ def main():
 
     # Create all current tables, then safely add role to an existing users table
     # if this installation predates the owner role.
-    Base.metadata.create_all(bind=engine)
+    migrate_schema()
     columns = {c["name"] for c in inspect(engine).get_columns("users")}
     if "role" not in columns:
         with engine.begin() as conn:

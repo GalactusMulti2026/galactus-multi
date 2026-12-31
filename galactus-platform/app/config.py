@@ -6,8 +6,12 @@ class Settings:
     environment = os.getenv("ENVIRONMENT", "development").lower()
     secret_key = os.getenv("SECRET_KEY", "")
     database_url = os.getenv("DATABASE_URL", "sqlite:///./galactus.db")
-    access_token_minutes = int(os.getenv("ACCESS_TOKEN_MINUTES", "30"))
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:8000").rstrip("/")
+    neon_auth_base_url = os.getenv("NEON_AUTH_BASE_URL", "").rstrip("/")
+    neon_auth_jwks_url = os.getenv("NEON_AUTH_JWKS_URL", "").strip()
+    _auth_parts = urlparse(neon_auth_base_url)
+    _default_auth_issuer = f"{_auth_parts.scheme}://{_auth_parts.netloc}" if _auth_parts.scheme and _auth_parts.netloc else ""
+    neon_auth_issuer = os.getenv("NEON_AUTH_ISSUER", _default_auth_issuer).rstrip("/")
     currency = os.getenv("SUBSCRIPTION_CURRENCY", "USD")
     display_price = os.getenv("SUBSCRIPTION_DISPLAY_PRICE", "9.99")
     stripe_secret_key = os.getenv("STRIPE_SECRET_KEY", "")
@@ -23,3 +27,5 @@ if settings.environment == "production":
         raise RuntimeError("Production FRONTEND_URL must be a valid HTTPS origin.")
     if settings.database_url.startswith("sqlite"):
         raise RuntimeError("Production must use PostgreSQL or another managed production database.")
+    if not settings.neon_auth_base_url or not settings.neon_auth_jwks_url or not settings.neon_auth_issuer:
+        raise RuntimeError("Production requires NEON_AUTH_BASE_URL, NEON_AUTH_JWKS_URL and NEON_AUTH_ISSUER.")

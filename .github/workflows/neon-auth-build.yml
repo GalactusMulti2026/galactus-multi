@@ -1,0 +1,38 @@
+name: Neon Auth integration build
+on:
+  push:
+    branches: [feature/neon-managed-auth]
+    paths:
+      - "galactus-platform/**"
+      - ".github/workflows/neon-auth-build.yml"
+  pull_request:
+    paths:
+      - "galactus-platform/**"
+concurrency:
+  group: neon-auth-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build browser auth bundle
+        working-directory: galactus-platform
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Install Python dependencies
+        working-directory: galactus-platform
+        run: pip install -r requirements.txt
+      - name: Check Python syntax
+        working-directory: galactus-platform
+        run: python -m compileall -q app
+      - name: Build production container
+        run: docker build -t galactus-multi-auth ./galactus-platform

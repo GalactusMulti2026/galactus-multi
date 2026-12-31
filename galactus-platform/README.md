@@ -1,8 +1,6 @@
 # GALACTUS MULTI — public multi-user SaaS foundation
 
-This is the next-stage starter for GALACTUS MULTI. It adds account registration/login,
-per-user demo portfolios and trades, subscription gating, Stripe Checkout/webhook
-hooks, PostgreSQL support, and a responsive starter dashboard.
+This is the GALACTUS MULTI application. Authentication is provided by Neon Managed Auth (`@neon/auth`) and the FastAPI API verifies Neon EdDSA session JWTs against the branch JWKS endpoint. User demo portfolios, trades, subscription gating, Stripe Checkout/webhook hooks, PostgreSQL support, and the responsive dashboard remain in the application.
 
 ## Important scope
 - Demo mode only. No real orders are routed to brokers or exchanges.
@@ -15,11 +13,13 @@ hooks, PostgreSQL support, and a responsive starter dashboard.
   market-data licensing, and jurisdiction-specific financial/legal review.
 
 ## Run locally
-1. Copy `.env.example` to `.env` and set `SECRET_KEY` to a long random value.
-2. Set `DATABASE_URL` (default uses local SQLite; Docker uses PostgreSQL).
-3. Install dependencies: `pip install -r requirements.txt`
-4. Run: `uvicorn app.main:app --reload`
-5. Open http://localhost:8000 for the public website, then visit http://localhost:8000/app for the demo trading dashboard.
+1. Set `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` to the URLs for the same Neon branch. Set `NEON_AUTH_ISSUER` to the origin of that branch's Auth URL (the default is derived from `NEON_AUTH_BASE_URL`).
+2. Add `http://localhost:8000` to that branch's Neon Auth trusted domains.
+3. Set `SECRET_KEY` to a long random value and `DATABASE_URL` (default uses local SQLite; Docker uses PostgreSQL).
+4. Install frontend dependencies and build the browser bundle: `npm install && npm run build`.
+5. Install Python dependencies: `pip install -r requirements.txt`.
+6. Run: `uvicorn app.main:app --reload`.
+7. Open http://localhost:8000 for the public website, then visit http://localhost:8000/app for the dashboard.
 
 ## Docker
 `docker compose up --build`
@@ -38,8 +38,7 @@ The webhook is authoritative for subscription activation. Do not activate a
 paid subscription based only on a browser redirect.
 
 ## API overview
-- `POST /api/auth/register`
-- `POST /api/auth/login`
+- Sign-up, sign-in, sign-out and browser sessions are handled by Neon Auth; the application does not expose local password endpoints.
 - `GET /api/me`
 - `GET /api/markets`
 - `GET /api/portfolio`
@@ -49,12 +48,12 @@ paid subscription based only on a browser redirect.
 - `POST /api/billing/webhook`
 - `POST /api/billing/cancel` (cancels at period end)
 
-All user data endpoints are authenticated. Trade records are filtered by the
-authenticated user's ID. Never trust a user_id supplied by the browser.
+All user data endpoints are authenticated with a Neon Auth bearer JWT verified against the configured JWKS. Trade records are filtered by the mapped local user ID. Never trust a user_id supplied by the browser. Legacy local accounts are linked only after Neon asserts that the sign-in email is verified.
 
 ## Production checklist
+- Configure custom SMTP for production Neon Auth email delivery and decide whether email verification is required.
 - Replace default secrets; enforce HTTPS and secure cookie/token policy.
-- Add email verification, password reset, MFA/passkeys, rate limiting, bot
+- Confirm email verification and configure custom SMTP for production; add password reset, MFA/passkeys, rate limiting, bot
   protection, audit logs, admin support tooling and account deletion/export.
 - Add database migrations (Alembic), connection pooling, backups and restore tests.
 - Add CSRF protections if switching to cookie-based auth; tighten CORS.
@@ -93,8 +92,7 @@ python -m app.create_owner
 ```
 
 The script refuses to create a second owner. Do not put owner credentials in source
-control, a website form, screenshots, or chat. Sign in at `/app` using that email
-and password. Public registration always creates ordinary `user` accounts.
+control, a website form, screenshots, or chat. After bootstrapping the owner row, create the same email identity in Neon Auth. The API links the existing owner record only when the Neon JWT asserts that the email is verified. The local OWNER_PASSWORD is no longer used for sign-in; Neon Auth owns passwords and sessions. Public registration always creates ordinary `user` accounts.
 
 Owner-only API:
 - `GET /api/admin/overview`

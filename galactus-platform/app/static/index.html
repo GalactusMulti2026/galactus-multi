@@ -2,19 +2,17 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GALACTUS MULTI</title><link rel="stylesheet" href="/static/style.css">
 <link rel="manifest" href="/static/manifest.webmanifest">
-<meta name="theme-color" content="#07152d"></head>
-<body><header><div class="brand">Quantum<span>X</span></div><div id="account">Not signed in</div></header>
+<meta name="theme-color" content="#07152d"><meta name="neon-auth-url" content="NEON_AUTH_URL_PLACEHOLDER"></head>
+<body><header><div class="brand">Quantum<span>X</span></div><div><span id="account">Not signed in</span> <button id="signOut" class="secondary"  hidden>Sign out</button></div></header>
 <main><div class="logo-banner"><img src="/static/galactus-logo.png" alt="GALACTUS MULTI logo with a glowing black hole and trading motif"></div><section class="hero"><div><p class="eyebrow">ONE PLATFORM · MANY MARKETS</p><h1>Trade smarter.<br><span>Stay in control.</span></h1><p>GALACTUS MULTI public platform foundation. Demo trading only.</p></div>
-<div class="panel auth"><h2>Account access</h2><input id="email" type="email" placeholder="Email address"><input id="password" type="password" placeholder="Password (10+ characters)">
-<div class="actions"><button onclick="auth('register')">Create account</button><button class="secondary" onclick="auth('login')">Log in</button></div>
-<p id="authMsg" class="muted">All accounts require an active monthly subscription to access platform features.</p></div></section>
-<section id="app" class="hidden"><div class="bar"><div><b>Subscription</b><p id="subStatus">Inactive</p></div><button onclick="subscribe()">Subscribe monthly</button></div>
-<div class="tiles" id="markets"></div><div class="columns"><section class="panel"><h2>Demo order ticket</h2><input id="symbol" value="BTC/USD" aria-label="Symbol"><select id="side"><option>BUY</option><option>SELL</option></select><input id="qty" type="number" min="0.00000001" step="any" value="0.01"><button onclick="trade()">Place demo trade</button><p id="tradeMsg" class="muted"></p></section>
+<div class="panel auth"><h2>Account access</h2><input id="email" type="email" autocomplete="email" placeholder="Email address"><input id="password" type="password" autocomplete="current-password" placeholder="Password">
+<input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Email verification code" hidden>
+<div class="actions"><button id="registerBtn">Create account</button><button class="secondary" id="loginBtn">Log in</button><button id="sendCode" class="secondary" >Send verification code</button><button id="verifyEmail"  hidden>Verify email</button></div>
+<p id="authMsg" class="muted">Sign in securely with your GALACTUS MULTI account.</p></div></section>
+<section id="app" class="hidden"><div class="bar"><div><b>Subscription</b><p id="subStatus">Inactive</p></div><button id="subscribeBtn">Subscribe monthly</button></div>
+<div class="tiles" id="markets"></div><div class="columns"><section class="panel"><h2>Demo order ticket</h2><input id="symbol" value="BTC/USD" aria-label="Symbol"><select id="side"><option>BUY</option><option>SELL</option></select><input id="qty" type="number" min="0.00000001" step="any" value="0.01"><button id="tradeBtn">Place demo trade</button><p id="tradeMsg" class="muted"></p></section>
 <section class="panel"><h2>Your portfolio</h2><div id="portfolio">Subscribe to unlock your private demo portfolio.</div><h3>Recent demo trades</h3><div id="trades"></div></section></div>
 <div class="notice">Live trading is disabled. Market tiles are sample data and signals are illustrative, not investment advice.</div></section></main>
-<script src="/static/app.js"></script>
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/static/service-worker.js").catch(console.error));
-}
-</script></body></html>
+<script src="/static/auth-app.bundle.js" defer></script>
+
+</body></html>
