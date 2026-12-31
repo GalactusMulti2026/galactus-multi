@@ -22,7 +22,7 @@ def current_user(
     user = db.query(User).filter(User.neon_auth_user_id == auth_user_id).first()
     if user is None:
         # Link legacy accounts only when Neon confirms ownership of the email.
-        if claims.get("email_verified") is True:
+        if claims.get("email_verified") is True or claims.get("emailVerified") is True:
             user = db.query(User).filter(User.email == email).first()
             if user is not None:
                 if user.neon_auth_user_id not in (None, auth_user_id):
@@ -46,7 +46,7 @@ def current_user(
                 raise HTTPException(status_code=409, detail="Unable to link your account; please retry")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account unavailable")
-    if user.email.lower() != email and claims.get("email_verified") is True:
+    if user.email.lower() != email and (claims.get("email_verified") is True or claims.get("emailVerified") is True):
         raise HTTPException(status_code=403, detail="Your sign-in email does not match this account")
     return user
 
