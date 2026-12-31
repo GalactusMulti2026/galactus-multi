@@ -9,7 +9,9 @@ class Settings:
     frontend_url = os.getenv("FRONTEND_URL", "http://localhost:8000").rstrip("/")
     neon_auth_base_url = os.getenv("NEON_AUTH_BASE_URL", "").rstrip("/")
     neon_auth_jwks_url = os.getenv("NEON_AUTH_JWKS_URL", "").strip()
-    neon_auth_issuer = os.getenv("NEON_AUTH_ISSUER", neon_auth_base_url).rstrip("/")
+    _auth_parts = urlparse(neon_auth_base_url)
+    _default_auth_issuer = f"{_auth_parts.scheme}://{_auth_parts.netloc}" if _auth_parts.scheme and _auth_parts.netloc else ""
+    neon_auth_issuer = os.getenv("NEON_AUTH_ISSUER", _default_auth_issuer).rstrip("/")
     currency = os.getenv("SUBSCRIPTION_CURRENCY", "USD")
     display_price = os.getenv("SUBSCRIPTION_DISPLAY_PRICE", "9.99")
     stripe_secret_key = os.getenv("STRIPE_SECRET_KEY", "")
