@@ -18,6 +18,7 @@ def verify_neon_access_token(token: str) -> dict:
             signing_key.key,
             algorithms=["EdDSA"],
             issuer=settings.neon_auth_issuer,
+            audience=settings.neon_auth_issuer,
             options={"require": ["exp", "iat", "sub", "iss"]},
         )
         if not isinstance(claims.get("sub"), str) or not claims["sub"]:
