@@ -1,7 +1,13 @@
+from passlib.context import CryptContext
 from jwt import PyJWKClient, decode as jwt_decode, InvalidTokenError
 from app.config import settings
 
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 _jwks_client = PyJWKClient(settings.neon_auth_jwks_url, cache_keys=True, lifespan=3600)
+
+def hash_password(password: str) -> str:
+    """Legacy owner bootstrap helper; passwords are no longer used for app login."""
+    return pwd_context.hash(password)
 
 def verify_neon_access_token(token: str) -> dict:
     """Verify a Neon Managed Better Auth EdDSA session JWT."""
