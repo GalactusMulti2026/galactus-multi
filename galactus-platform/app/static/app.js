@@ -13,6 +13,37 @@ async function setAccessToken() {
   if (result.error || !result.data?.token) throw new Error(result.error?.message || "Unable to obtain a secure session token");
   token = result.data.token;
 }
+function showVerification(message) {
+  document.getElementById("otp").hidden=false;
+  document.getElementById("verifyEmail").hidden=false;
+  document.getElementById("authMsg").textContent=message;
+}
+async function sendVerificationCode() {
+  const email=document.getElementById("email").value.trim();
+  if(!email) { document.getElementById("authMsg").textContent="Enter your email address first."; return; }
+  try {
+    const result=await authClient.emailOtp.sendVerificationOtp({email,type:"email-verification"});
+    if(result.error) throw new Error(result.error.message || "Unable to send verification code");
+    showVerification("A verification code has been sent to your email. Enter it above.");
+  } catch(e) { document.getElementById("authMsg").textContent=e.message || "Unable to send verification code"; }
+}
+async function verifyEmail() {
+  const email=document.getElementById("email").value.trim();
+  const otp=document.getElementById("otp").value.trim();
+  const password=document.getElementById("password").value;
+  try {
+    const result=await authClient.emailOtp.verifyEmail({email,otp});
+    if(result.error) throw new Error(result.error.message || "Email verification failed");
+    const session=await authClient.getSession();
+    if(!session.data?.user && password) {
+      const login=await authClient.signIn.email({email,password});
+      if(login.error) throw new Error(login.error.message || "Email verified. Please log in.");
+    }
+    await setAccessToken();
+    document.getElementById("authMsg").textContent="Email verified. You are signed in."; 
+    await refresh();
+  } catch(e) { document.getElementById("authMsg").textContent=e.message || "Email verification failed"; }
+}
 async function auth(kind) {
   const email=document.getElementById("email").value.trim();
   const password=document.getElementById("password").value;
@@ -23,8 +54,12 @@ async function auth(kind) {
       ? await authClient.signUp.email({email,password,name:email.split("@")[0]})
       : await authClient.signIn.email({email,password});
     if (result.error) throw new Error(result.error.message || "Authentication failed");
+    if(kind==="register") {
+      showVerification("Account created. Check your email for the verification code, then enter it above.");
+      return;
+    }
     await setAccessToken();
-    msg.textContent="Signed in. Your account is ready.";
+    msg.textContent="Signed in successfully."; 
     await refresh();
   } catch(e) { msg.textContent=e.message || "Unable to sign in"; }
 }
@@ -75,6 +110,8 @@ async function loadDashboard(){
 }
 async function trade(){try{const d=await api("/api/trades",{method:"POST",body:JSON.stringify({symbol:document.getElementById("symbol").value,side:document.getElementById("side").value,quantity:Number(document.getElementById("qty").value)})});document.getElementById("tradeMsg").textContent=d.message;await loadDashboard();}catch(e){document.getElementById("tradeMsg").textContent=e.message;}}
 window.auth=auth;
+window.sendVerificationCode=sendVerificationCode;
+window.verifyEmail=verifyEmail;
 window.signOut=signOut;
 window.subscribe=subscribe;
 window.trade=trade;
