@@ -11,6 +11,8 @@ from app.schemas import TradeIn, UserOut
 from app.dependencies import current_user, subscribed_user, owner_user
 from app.billing import router as billing_router
 from pathlib import Path
+from urllib.parse import urlparse
+from fastapi.responses import HTMLResponse
 
 app = FastAPI(
     title=settings.app_name, version="0.3.0",
@@ -30,7 +32,9 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.neonauth.*; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; upgrade-insecure-requests"
+    parsed_auth = urlparse(settings.neon_auth_base_url)
+    auth_origin = f"{parsed_auth.scheme}://{parsed_auth.netloc}" if parsed_auth.scheme and parsed_auth.netloc else ""
+    response.headers["Content-Security-Policy"] = f"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' {auth_origin}; base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'; upgrade-insecure-requests
     if settings.environment == "production":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     if request.url.path.startswith("/api/"):
@@ -115,6 +119,8 @@ def home():
 
 @app.get("/app")
 def trading_app():
-    return FileResponse(Path(__file__).parent / "static" / "index.html")
+    page = (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+    page = page.replace("NEON_AUTH_URL_PLACEHOLDER", settings.neon_auth_base_url)
+    return HTMLResponse(page)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
