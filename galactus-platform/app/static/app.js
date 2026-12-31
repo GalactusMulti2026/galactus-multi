@@ -109,10 +109,12 @@ async function loadDashboard(){
   } catch(e) { document.getElementById("portfolio").textContent=e.message; }
 }
 async function trade(){try{const d=await api("/api/trades",{method:"POST",body:JSON.stringify({symbol:document.getElementById("symbol").value,side:document.getElementById("side").value,quantity:Number(document.getElementById("qty").value)})});document.getElementById("tradeMsg").textContent=d.message;await loadDashboard();}catch(e){document.getElementById("tradeMsg").textContent=e.message;}}
-window.auth=auth;
-window.sendVerificationCode=sendVerificationCode;
-window.verifyEmail=verifyEmail;
-window.signOut=signOut;
-window.subscribe=subscribe;
-window.trade=trade;
+document.getElementById("registerBtn").addEventListener("click",()=>auth("register"));
+document.getElementById("loginBtn").addEventListener("click",()=>auth("login"));
+document.getElementById("sendCode").addEventListener("click",sendVerificationCode);
+document.getElementById("verifyEmail").addEventListener("click",verifyEmail);
+document.getElementById("signOut").addEventListener("click",signOut);
+document.getElementById("subscribeBtn").addEventListener("click",subscribe);
+document.getElementById("tradeBtn").addEventListener("click",trade);
+if ("serviceWorker" in navigator) window.addEventListener("load",()=>navigator.serviceWorker.register("/static/service-worker.js").catch(console.error));
 refresh();
