@@ -33,13 +33,14 @@ async function signOut() {
     token=null;
     document.getElementById("app").classList.add("hidden");
     document.getElementById("account").textContent="Not signed in";
+      document.getElementById("signOut").hidden=true;
     document.getElementById("authMsg").textContent="You have signed out.";
   }
 }
 async function refresh() {
   try {
     const session=await authClient.getSession();
-    if(session.error || !session.data?.session) {
+    if(session.error || !session.data?.user) {
       token=null;
       document.getElementById("account").textContent="Not signed in";
       document.getElementById("app").classList.add("hidden");
@@ -48,6 +49,7 @@ async function refresh() {
     await setAccessToken();
     const me=await api("/api/me");
     document.getElementById("account").textContent=me.email;
+    document.getElementById("signOut").hidden=false;
     document.getElementById("app").classList.remove("hidden");
     document.getElementById("subStatus").textContent=me.subscription_status;
     if(me.subscription_status==="active"||me.subscription_status==="trialing") await loadDashboard();
