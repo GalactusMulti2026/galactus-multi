@@ -3,7 +3,12 @@ import { authClient } from "./auth-client.js";
 let token = null;
 const headers = () => ({ "Content-Type":"application/json", ...(token ? {"Authorization":"Bearer "+token}: {}) });
 async function api(path, options={}) {
-  const r = await fetch(path,{...options,headers:{...headers(),...(options.headers||{})}});
+  const request = () => fetch(path,{...options,headers:{...headers(),...(options.headers||{})}});
+  let r = await request();
+  if(r.status===401 && token) {
+    await setAccessToken();
+    r = await request();
+  }
   const data = await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(data.detail || "Request failed");
   return data;
